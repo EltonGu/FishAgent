@@ -1599,7 +1599,7 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
     });
     return result;
   }
-  const couponBatchMatch = ctx.path.match(/^\/api\/v1\/coupons\/batches\/([^/]+)(?:\/(items\/import|bind|unbind|void))?$/);
+  const couponBatchMatch = ctx.path.match(/^\/api\/v1\/coupons\/batches\/([^/]+)(?:\/(items\/import|void))?$/);
   if (couponBatchMatch) {
     const batchId = decodeURIComponent(couponBatchMatch[1]);
     const action = couponBatchMatch[2];
@@ -1615,12 +1615,6 @@ async function dispatch(runtime: AppRuntime, ctx: RequestContext, response: Serv
         const items = Array.isArray(ctx.body.items) ? ctx.body.items.filter((item): item is string => typeof item === 'string') : [];
         return success(ctx, await coupons.importItems({ adminId: authContext.admin.id, batchId, contents: items, requestId: ctx.requestId, traceId: ctx.traceId }));
       });
-    }
-    if (action === 'bind' && ctx.method === 'POST') {
-      return mutation(runtime, ctx, authContext, batchId, async () => success(ctx, await coupons.bind({ adminId: authContext.admin.id, batchId, productId: String(ctx.body.productId ?? ''), requestId: ctx.requestId, traceId: ctx.traceId })));
-    }
-    if (action === 'unbind' && ctx.method === 'POST') {
-      return mutation(runtime, ctx, authContext, batchId, async () => success(ctx, await coupons.unbind({ adminId: authContext.admin.id, batchId, productId: String(ctx.body.productId ?? ''), requestId: ctx.requestId, traceId: ctx.traceId })));
     }
     if (action === 'void' && ctx.method === 'POST') {
       return mutation(runtime, ctx, authContext, batchId, async () => success(ctx, await coupons.void({ adminId: authContext.admin.id, batchId, requestId: ctx.requestId, traceId: ctx.traceId })));

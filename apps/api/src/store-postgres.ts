@@ -1368,25 +1368,6 @@ export class PostgresStore implements Store {
       return { batch: this.toCouponBatch(updated.rows[0]), items: created, rejected };
     } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
   }
-  async bindCouponBatch(input: { adminId: string; batchId: string; productId: string }): Promise<CouponBindingRecord> {
-    const batch = await this.getCouponBatch(input.adminId, input.batchId);
-    if (!batch) throw new Error('COUPON_NOT_FOUND');
-    if (batch.status === 'voided' || batch.status === 'closed') throw new Error('COUPON_BATCH_VOIDED');
-    const product = await this.getProduct(input.adminId, input.productId);
-    if (!product) throw new Error('PRODUCT_NOT_FOUND');
-    if (product.accountId !== batch.accountId) throw new Error('ACCOUNT_SCOPE_FORBIDDEN');
-    const result = await this.pool.query("insert into coupons.coupon_bindings (id,coupon_batch_id,product_id,priority,status) values ($1,$2,$3,0,'active') on conflict (coupon_batch_id,product_id) do update set status='active',updated_at=now() returning *", [createId(), batch.id, product.id]);
-    await this.pool.query('update coupons.coupon_batches set version=version+1,updated_at=now() where id=$1', [batch.id]);
-    return this.toCouponBinding(result.rows[0]);
-  }
-  async unbindCouponBatch(input: { adminId: string; batchId: string; productId: string }): Promise<CouponBindingRecord | undefined> {
-    const batch = await this.getCouponBatch(input.adminId, input.batchId);
-    if (!batch) throw new Error('COUPON_NOT_FOUND');
-    const result = await this.pool.query("update coupons.coupon_bindings set status='inactive',updated_at=now() where coupon_batch_id=$1 and product_id=$2 returning *", [batch.id, input.productId]);
-    if (!result.rows[0]) return undefined;
-    await this.pool.query('update coupons.coupon_batches set version=version+1,updated_at=now() where id=$1', [batch.id]);
-    return this.toCouponBinding(result.rows[0]);
-  }
   async voidCouponBatch(input: { adminId: string; batchId: string }): Promise<CouponBatchRecord | undefined> {
     const client = await this.pool.connect();
     try {

@@ -12,7 +12,7 @@ async function fixture() {
   const product = await store.createProduct({ adminId: admin.id, accountId: account.id, title: 'Workspace 原生商品', description: '数字资料', priceMinor: 1_990, status: 'published' });
   const batch = await store.createCouponBatch({ adminId: admin.id, accountId: account.id, label: '原生卡券批次', purpose: 'text', metadata: { note: '仅管理员可见' } });
   await store.importCouponItems({ adminId: admin.id, batchId: batch.id, contents: ['SECRET-CODE-1', 'SECRET-CODE-2'] });
-  await store.bindCouponBatch({ adminId: admin.id, batchId: batch.id, productId: product.id });
+  await store.updateProductAutomation({ adminId: admin.id, productId: product.id, expectedConfigVersion: 1, config: { paidAutoDelivery: { enabled: true, autoConfirm: false, couponBatchIds: [batch.id] } } as never, configDigest: 'sha256:automation' });
   await store.createOrder({ adminId: admin.id, order: { orderNo: 'NATIVE-ORDER-1', accountId: account.id, accountName: account.displayName, buyerId: 'buyer-1', buyerName: '买家一', itemId: product.externalProductRef ?? product.id, itemTitle: product.title, amountMinor: 1_990, paymentStatus: 'paid', orderStatus: 'open', deliveryStatus: 'pending', afterSalesStatus: 'none', deliveryType: 'coupon_only', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), productId: product.id } });
   const conversation = await store.createConversation({ adminId: admin.id, accountId: account.id, buyerRef: 'buyer-1', buyerDisplayName: '买家一', itemTitle: product.title });
   const inbound = await store.createMessage({ adminId: admin.id, conversationId: conversation.id, direction: 'inbound', senderRole: 'buyer', bodyType: 'text', bodyText: '有货吗', source: 'human' });

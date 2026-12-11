@@ -995,33 +995,6 @@ export class MemoryStore implements Store {
     batch.updatedAt = new Date().toISOString();
     return { batch: { ...batch }, items: created, rejected };
   }
-  async bindCouponBatch(input: { adminId: string; batchId: string; productId: string }): Promise<CouponBindingRecord> {
-    const batch = this.findCouponBatch(input.batchId);
-    if (!batch || !(await this.hasAccountScope(input.adminId, batch.accountId))) throw new Error('COUPON_NOT_FOUND');
-    if (batch.status === 'voided' || batch.status === 'closed') throw new Error('COUPON_BATCH_VOIDED');
-    const product = await this.getProduct(input.adminId, input.productId);
-    if (!product) throw new Error('PRODUCT_NOT_FOUND');
-    if (product.accountId !== batch.accountId) throw new Error('ACCOUNT_SCOPE_FORBIDDEN');
-    const existing = [...this.couponBindings.values()].find((binding) => binding.batchId === batch.id && binding.productId === product.id);
-    if (existing) { existing.status = 'active'; existing.updatedAt = new Date().toISOString(); return { ...existing }; }
-    const now = new Date().toISOString();
-    const binding: CouponBindingRecord = { id: createId(), batchId: batch.id, productId: product.id, priority: 0, status: 'active', createdAt: now, updatedAt: now };
-    this.couponBindings.set(binding.id, binding);
-    batch.version += 1;
-    batch.updatedAt = now;
-    return { ...binding };
-  }
-  async unbindCouponBatch(input: { adminId: string; batchId: string; productId: string }): Promise<CouponBindingRecord | undefined> {
-    const batch = this.findCouponBatch(input.batchId);
-    if (!batch || !(await this.hasAccountScope(input.adminId, batch.accountId))) throw new Error('COUPON_NOT_FOUND');
-    const binding = [...this.couponBindings.values()].find((row) => row.batchId === batch.id && row.productId === input.productId);
-    if (!binding) return undefined;
-    binding.status = 'inactive';
-    binding.updatedAt = new Date().toISOString();
-    batch.version += 1;
-    batch.updatedAt = binding.updatedAt;
-    return { ...binding };
-  }
   async voidCouponBatch(input: { adminId: string; batchId: string }): Promise<CouponBatchRecord | undefined> {
     const batch = this.findCouponBatch(input.batchId);
     if (!batch || !(await this.hasAccountScope(input.adminId, batch.accountId))) return undefined;

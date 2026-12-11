@@ -216,7 +216,7 @@ export function renderAuthenticatedPage({ adminRole, page, accountsApi, products
     case 'products':
       return <ProductsPage api={productsApi} accountsApi={accountsApi} automationApi={productAutomationApi} />;
     case 'coupons':
-      return <CouponsPage api={couponsApi} productsApi={productsApi} />;
+      return <CouponsPage api={couponsApi} />;
     case 'messages':
       return <MessagesPage api={messagesApi} />;
     case 'workspace':

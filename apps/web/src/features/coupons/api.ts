@@ -13,8 +13,6 @@ export interface CouponsApi {
   createBatch(input: CreateCouponBatchRequest): Promise<CouponBatchVM>;
   updateBatch(batchId: string, input: UpdateCouponBatchRequest): Promise<CouponBatchVM>;
   importItems(batchId: string, items: string[]): Promise<CouponMutationVM>;
-  bindBatch(batchId: string, productId: string): Promise<CouponMutationVM>;
-  unbindBatch(batchId: string, productId: string): Promise<CouponMutationVM>;
   voidBatch(batchId: string): Promise<CouponMutationVM>;
   deleteBatch(batchId: string): Promise<CouponMutationVM>;
   batchDelete(batchIds: string[]): Promise<CouponMutationVM[]>;
@@ -134,14 +132,6 @@ export function createCouponsApi(transport: CouponsApiTransport): CouponsApi {
       const payload = await transport.post<CouponMutationPayload | ApiEnvelope<CouponMutationPayload>>(`/api/v1/coupons/batches/${encodeURIComponent(batchId)}/items/import`, { items }, mutationOptions(`coupons.import.${batchId}.${Date.now()}`));
       return toCouponMutationVM(unwrapEnvelope(payload));
     },
-    async bindBatch(batchId, productId) {
-      const payload = await transport.post<CouponMutationPayload | ApiEnvelope<CouponMutationPayload>>(`/api/v1/coupons/batches/${encodeURIComponent(batchId)}/bind`, { productId }, mutationOptions(`coupons.bind.${batchId}.${productId}.${Date.now()}`));
-      return toCouponMutationVM(unwrapEnvelope(payload));
-    },
-    async unbindBatch(batchId, productId) {
-      const payload = await transport.post<CouponMutationPayload | ApiEnvelope<CouponMutationPayload>>(`/api/v1/coupons/batches/${encodeURIComponent(batchId)}/unbind`, { productId }, mutationOptions(`coupons.unbind.${batchId}.${productId}.${Date.now()}`));
-      return toCouponMutationVM(unwrapEnvelope(payload));
-    },
     async voidBatch(batchId) {
       const payload = await transport.post<CouponMutationPayload | ApiEnvelope<CouponMutationPayload>>(`/api/v1/coupons/batches/${encodeURIComponent(batchId)}/void`, {}, mutationOptions(`coupons.void.${batchId}.${Date.now()}`));
       return toCouponMutationVM(unwrapEnvelope(payload));
@@ -207,8 +197,6 @@ export function createMockCouponsApi(seed: CouponBatchVM[] = [
       const nextItems = items.filter(Boolean).map((body, index) => ({ id: `coupon-${Date.now()}-${index}`, batchId, maskedLabel: body.length > 6 ? `${body.slice(0, 3)}••••${body.slice(-2)}` : '••••••', status: 'available' as const }));
       batch.items = [...(batch.items ?? []), ...nextItems]; batch.version += 1; batch.updatedAt = new Date().toISOString(); return batch;
     },
-    async bindBatch(batchId, productId) { const batch = batches.find((item) => item.batchId === batchId); if (!batch) throw Object.assign(new Error('BATCH_NOT_FOUND'), { status: 404 }); batch.bindings = [{ bindingId: `binding-${Date.now()}`, batchId, productId, priority: 0, status: 'active' }, ...batch.bindings.filter((item) => item.productId !== productId)]; batch.version += 1; batch.updatedAt = new Date().toISOString(); return batch; },
-    async unbindBatch(batchId, productId) { const batch = batches.find((item) => item.batchId === batchId); if (!batch) throw Object.assign(new Error('BATCH_NOT_FOUND'), { status: 404 }); batch.bindings = batch.bindings.map((binding) => binding.productId === productId ? { ...binding, status: 'unbound' as const } : binding); batch.version += 1; batch.updatedAt = new Date().toISOString(); return batch; },
     async voidBatch(batchId) { const batch = batches.find((item) => item.batchId === batchId); if (!batch) throw Object.assign(new Error('BATCH_NOT_FOUND'), { status: 404 }); batch.status = 'voided'; batch.version += 1; batch.updatedAt = new Date().toISOString(); return batch; },
     async deleteBatch(batchId) { const batch = batches.find((item) => item.batchId === batchId); if (!batch) throw Object.assign(new Error('BATCH_NOT_FOUND'), { status: 404 }); batch.status = 'voided'; batch.version += 1; batch.updatedAt = new Date().toISOString(); return batch; },
     async batchDelete(batchIds) { return Promise.all(batchIds.map((batchId) => this.deleteBatch(batchId))); },

@@ -26,8 +26,6 @@ export interface CouponsController {
   reload: () => Promise<void>;
   createBatch: (input: CreateCouponBatchRequest) => Promise<void>;
   updateBatch: (batchId: string, input: UpdateCouponBatchRequest) => Promise<void>;
-  bindBatch: (batchId: string, productId: string, options?: CouponMutationOptions) => Promise<void>;
-  unbindBatch: (batchId: string, productId: string, options?: CouponMutationOptions) => Promise<void>;
   deleteBatch: (batchId: string) => Promise<void>;
   batchDelete: (batchIds: string[]) => Promise<void>;
   state: CouponsQueryState;
@@ -76,10 +74,8 @@ export function useCouponsController(options: { api?: CouponsApi; initialFilters
 
   const createBatch = useCallback(async (input: CreateCouponBatchRequest) => { await runMutation(() => api.createBatch(input)); }, [api, runMutation]);
   const updateBatch = useCallback(async (batchId: string, input: UpdateCouponBatchRequest) => { await runMutation(() => api.updateBatch(batchId, input)); }, [api, runMutation]);
-  const bindBatch = useCallback(async (batchId: string, productId: string, options?: CouponMutationOptions) => { await runMutation(() => api.bindBatch(batchId, productId), options); }, [api, runMutation]);
-  const unbindBatch = useCallback(async (batchId: string, productId: string, options?: CouponMutationOptions) => { await runMutation(() => api.unbindBatch(batchId, productId), options); }, [api, runMutation]);
   const deleteBatch = useCallback(async (batchId: string) => { await runMutation(() => api.deleteBatch(batchId)); }, [api, runMutation]);
   const batchDelete = useCallback(async (batchIds: string[]) => { await runMutation(() => api.batchDelete(batchIds)); }, [api, runMutation]);
 
-  return useMemo(() => ({ filters, setFilters, setKeyword, reload, createBatch, updateBatch, bindBatch, unbindBatch, deleteBatch, batchDelete, state, mutation }), [batchDelete, bindBatch, createBatch, deleteBatch, filters, mutation, reload, setKeyword, state, unbindBatch, updateBatch]);
+  return useMemo(() => ({ filters, setFilters, setKeyword, reload, createBatch, updateBatch, deleteBatch, batchDelete, state, mutation }), [batchDelete, createBatch, deleteBatch, filters, mutation, reload, setKeyword, state, updateBatch]);
 }

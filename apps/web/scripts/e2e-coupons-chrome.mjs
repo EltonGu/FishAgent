@@ -230,7 +230,7 @@ async function run() {
   await assertText(cdp, `E2E UI 固定文字内容 ${process.pid}`);
   const tableLayoutAudit = await evaluate(cdp, `(() => { const scroll = document.querySelector('.coupons-table-scroll'); const table = document.querySelector('[data-coupons-table]'); const firstRow = document.querySelector('[data-coupons-table] .coupons-row:not(.coupons-head)'); const layoutRow = Array.from(document.querySelectorAll('[data-batch-id]')).find((row) => row.querySelector('.coupons-title')?.textContent?.trim() === ${JSON.stringify(layoutCouponLabel)}); const style = scroll ? getComputedStyle(scroll) : null; const title = layoutRow?.querySelector('.coupons-title')?.textContent?.trim() ?? ''; const note = layoutRow?.querySelector('.coupons-note')?.textContent?.trim() ?? ''; const headers = Array.from(table?.querySelectorAll('.coupons-head > span') ?? []).map((item) => (item.textContent?.trim() ?? '').replace(/[↕↑↓]/g, '').trim()); const preview = layoutRow?.querySelector('.coupons-preview-cell'); const actionSelector = '.coupons-row-actions > button, .coupons-row-actions > .coupons-more-actions > button'; const actionButtons = layoutRow?.querySelectorAll(actionSelector)?.length ?? 0; const toolbar = document.querySelector('.coupons-toolbar'); return { hasHeader: (table?.querySelector('.coupons-head')?.textContent ?? '').includes('备注信息'), firstNumber: firstRow?.querySelector('.coupons-row-number')?.textContent?.trim() ?? '', overflowY: style?.overflowY ?? '', clientHeight: scroll?.clientHeight ?? 0, scrollHeight: scroll?.scrollHeight ?? 0, title, note, headers, previewTag: preview?.tagName ?? '', previewClass: preview?.className ?? '', actionButtons, hasStatusFilter: Boolean(toolbar?.querySelector('[data-coupons-status-filter]')), hasStockFilter: Boolean(toolbar?.querySelector('[data-coupons-stock-filter]')), actionLabels: Array.from(layoutRow?.querySelectorAll(actionSelector) ?? []).map((button) => button.getAttribute('aria-label') ?? '') }; })()`);
   const expectedHeaders = ['ID', '名称', '类型', '内容预览', '备注信息', '发货设置', '状态', '时间', '操作'];
-  if (!tableLayoutAudit || !tableLayoutAudit.hasHeader || JSON.stringify(tableLayoutAudit.headers) !== JSON.stringify(expectedHeaders) || !/^[1-9]\d*$/.test(String(tableLayoutAudit.firstNumber)) || !['auto', 'scroll'].includes(tableLayoutAudit.overflowY) || tableLayoutAudit.scrollHeight <= tableLayoutAudit.clientHeight || tableLayoutAudit.actionButtons !== 3 || JSON.stringify(tableLayoutAudit.actionLabels) !== JSON.stringify(['编辑', '关联商品', '更多']) || tableLayoutAudit.hasStatusFilter || tableLayoutAudit.hasStockFilter || tableLayoutAudit.previewTag !== 'SPAN' || !String(tableLayoutAudit.previewClass).includes('coupons-preview-cell')) throw new Error('coupon table does not expose the expected columns, typography cells, actions, and internal scroll region');
+  if (!tableLayoutAudit || !tableLayoutAudit.hasHeader || JSON.stringify(tableLayoutAudit.headers) !== JSON.stringify(expectedHeaders) || !/^[1-9]\d*$/.test(String(tableLayoutAudit.firstNumber)) || !['auto', 'scroll'].includes(tableLayoutAudit.overflowY) || tableLayoutAudit.scrollHeight <= tableLayoutAudit.clientHeight || tableLayoutAudit.actionButtons !== 2 || JSON.stringify(tableLayoutAudit.actionLabels) !== JSON.stringify(['编辑', '更多']) || tableLayoutAudit.hasStatusFilter || tableLayoutAudit.hasStockFilter || tableLayoutAudit.previewTag !== 'SPAN' || !String(tableLayoutAudit.previewClass).includes('coupons-preview-cell')) throw new Error('coupon table does not expose the expected columns, typography cells, actions, and internal scroll region');
   if (tableLayoutAudit.title !== layoutCouponLabel || tableLayoutAudit.note !== `布局备注 ${process.pid}`) throw new Error('coupon name and remark columns are not separated');
   const previewThumbAudit = await evaluate(cdp, `(() => { const rows = Array.from(document.querySelectorAll("[data-batch-id]")); const row = rows.find((candidate) => candidate.querySelector(".coupons-title")?.textContent?.trim() === ${JSON.stringify(layoutCouponLabel)}); const thumb = row?.querySelector(".coupons-preview-thumb"); if (!thumb) return { exists: false, rowCount: rows.length, rowText: row?.textContent ?? "", previewHtml: row?.querySelector(".coupons-preview-cell")?.outerHTML ?? "", imageSources: Array.from(row?.querySelectorAll("img") ?? []).map((image) => image.getAttribute("src")) }; thumb.click(); return { exists: true }; })()`);
   if (!previewThumbAudit?.exists) throw new Error(`coupon image thumbnail is missing from the preview column: ${JSON.stringify(previewThumbAudit)}`);
@@ -254,41 +254,6 @@ async function run() {
   const selected = await evaluate(cdp, '(() => { const button = Array.from(document.querySelectorAll("[data-coupons-table] button")).find((candidate) => candidate.getAttribute("aria-label")?.startsWith("选择 ")); if (!button) return false; button.click(); return true; })()');
   if (!selected) throw new Error('coupon selection checkbox missing');
   await assertText(cdp, '删除选中 (1)');
-  await assertText(cdp, '关联商品');
-  await evaluate(cdp, 'Array.from(document.querySelectorAll("button")).find((button) => button.textContent?.trim() === "关联商品")?.click()');
-  await waitFor(async () => String(await evaluate(cdp, 'document.body.innerText')).includes('待选商品'), 'coupon relation modal');
-  await assertText(cdp, '已选商品');
-  const relationLayoutAudit = await evaluate(cdp, `(() => {
-    const panes = Array.from(document.querySelectorAll('.coupons-relation-pane'));
-    const heads = panes.map((pane) => pane.querySelector('.coupons-relation-pane-head')?.getBoundingClientRect().height ?? 0);
-    const scrolls = panes.map((pane) => pane.querySelector('.coupons-relation-scroll')?.getBoundingClientRect().height ?? 0);
-    const searches = panes.map((pane) => pane.querySelector('.coupons-relation-search')?.getBoundingClientRect().top ?? 0);
-    const equalWithinOne = (values) => values.length === 2 && Math.abs(values[0] - values[1]) <= 1;
-    return { paneHeights: panes.map((pane) => pane.getBoundingClientRect().height), heads, scrolls, searches, equalPaneHeights: equalWithinOne(panes.map((pane) => pane.getBoundingClientRect().height)), equalHeadHeights: equalWithinOne(heads), equalScrollHeights: equalWithinOne(scrolls), equalSearchTops: equalWithinOne(searches) };
-  })()`);
-  if (!relationLayoutAudit || !relationLayoutAudit.equalPaneHeights || !relationLayoutAudit.equalHeadHeights || !relationLayoutAudit.equalScrollHeights || !relationLayoutAudit.equalSearchTops) throw new Error(`coupon relation panes are not aligned: ${JSON.stringify(relationLayoutAudit)}`);
-  await captureViewport(cdp, 1440, 900, 'coupons-relation-modal-desktop-1440x900.png');
-  await waitFor(async () => String(await evaluate(cdp, 'document.body.innerText')).includes('卡券 E2E 商品'), 'coupon relation product list');
-  const relationProductSelected = await evaluate(cdp, `(() => { const product = Array.from(document.querySelectorAll('.coupons-relation-pane:not(.selected-pane) button.coupons-relation-item')).find((button) => button.textContent?.includes('卡券 E2E 商品')); if (!product) return false; product.click(); return true; })()`);
-  if (!relationProductSelected) throw new Error('coupon relation product option missing');
-  const relationSaveEventMark = cdp.events.length;
-  await evaluate(cdp, 'Array.from(document.querySelectorAll(".coupons-relation-modal footer button")).find((button) => button.classList.contains("primary"))?.click()');
-  await waitFor(async () => await evaluate(cdp, '!document.querySelector(".coupons-relation-modal")'), 'coupon relation save closes modal');
-  const relationListReloads = cdp.events.slice(relationSaveEventMark).filter((event) => {
-    if (event.method !== 'Network.requestWillBeSent' || event.params?.request?.method !== 'GET') return false;
-    const url = new URL(event.params.request.url);
-    return url.pathname === '/api/v1/coupons/batches';
-  });
-  if (relationListReloads.length !== 1) throw new Error(`coupon relation save triggered ${relationListReloads.length} list reloads; expected exactly one after modal close`);
-  const relationPersisted = await waitFor(async () => {
-    const batch = await apiRuntime.store.getCouponBatch(adminId, persistedBatch.id);
-    const productRecord = await apiRuntime.store.getProduct(adminId, product.id);
-    const activeBinding = batch?.bindings?.find((binding) => binding.productId === product.id && binding.status === 'active');
-    const productBinding = productRecord?.couponBatches?.find((binding) => binding.id === batch?.sequenceId && binding.label === createdLabel);
-    return activeBinding && productBinding ? { batchId: batch.id, bindingId: activeBinding.id, productBatchId: productBinding.id } : false;
-  }, 'coupon relation persistence and product binding');
-  if (!relationPersisted || relationPersisted.productBatchId !== persistedBatch.sequenceId) throw new Error('coupon relation was not persisted on both batch and product records');
-  console.log(`${usePostgres ? 'postgres' : 'memory'} relation persistence verified: ${JSON.stringify(relationPersisted)}`);
 
   const selectedRow = await evaluate(cdp, `(() => { const row = Array.from(document.querySelectorAll("[data-batch-id]")).find((candidate) => candidate.textContent?.includes(${JSON.stringify(createdLabel)})); const button = row?.querySelector('button[aria-label="编辑"]'); if (!button) return false; button.click(); return true; })()`);
   if (!selectedRow) throw new Error('created coupon edit button missing');

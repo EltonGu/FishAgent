@@ -94,7 +94,7 @@ export class WorkspaceCommandOrchestrator {
             type: 'object',
             additionalProperties: false,
             properties: {
-              operation: { type: 'string', enum: ['product_publish', 'product_update', 'coupon_create', 'agent_settings_update', 'product_knowledge_update', 'product_automation_update', 'coupon_update', 'coupon_enable', 'coupon_disable', 'coupon_bind', 'coupon_unbind', 'coupon_void', 'coupon_copy', 'model_settings_update', 'order_deliver', 'order_retry', 'order_cancel'], description: 'Canonical mutation operation.' },
+              operation: { type: 'string', enum: ['product_publish', 'product_update', 'coupon_create', 'agent_settings_update', 'product_knowledge_update', 'product_automation_update', 'coupon_update', 'coupon_enable', 'coupon_disable', 'coupon_void', 'coupon_copy', 'model_settings_update', 'order_deliver', 'order_retry', 'order_cancel'], description: 'Canonical mutation operation.' },
               parameters: { type: 'object', additionalProperties: true, description: 'Canonical operation parameters. Do not place the whole user instruction here. If a provider emits operation fields at the top level, the runtime normalizes them into this object.' },
               instruction: { type: 'string', description: 'Compatibility fallback when canonical parameters cannot be produced.' },
               productId: { type: 'string', description: 'Resolved internal product ID from workspace_product_search, when available.' },
@@ -232,15 +232,13 @@ export class WorkspaceCommandOrchestrator {
     if (kind === 'coupons') {
       const batchId = fields.batchId ?? extractId(input.instruction) ?? input.instruction.match(/(?:卡券(?:批次)?|启用|禁用|停用|暂停|删除|作废|复制|克隆)\s+([A-Za-z0-9_-]{4,})/i)?.[1];
       if (!batchId) throw new ServiceError(422, 'VALIDATION_FAILED', '卡券批次 ID 不能为空');
-      const action = /(绑定|关联)/i.test(input.instruction) ? 'coupon_bind'
-        : /(解绑|解除关联)/i.test(input.instruction) ? 'coupon_unbind'
-          : /(复制|克隆)/i.test(input.instruction) ? 'coupon_copy'
+      const action = /(复制|克隆)/i.test(input.instruction) ? 'coupon_copy'
             : /(删除|作废)/i.test(input.instruction) ? 'coupon_void'
               : /(启用|开启)/i.test(input.instruction) ? 'coupon_enable'
                 : /(禁用|停用|暂停)/i.test(input.instruction) ? 'coupon_disable' : 'coupon_update';
       const productId = fields.productId ?? extractProductId(input.instruction);
-      const label = action === 'coupon_copy' ? '复制卡券批次确认' : action === 'coupon_bind' || action === 'coupon_unbind' ? '卡券商品关联确认' : '卡券批次变更确认';
-      const summary = action === 'coupon_bind' ? `准备将卡券批次 ${batchId} 关联商品 ${productId ?? '未指定'}` : action === 'coupon_unbind' ? `准备解除卡券批次 ${batchId} 与商品 ${productId ?? '未指定'} 的关联` : `准备${action === 'coupon_copy' ? '复制' : action === 'coupon_void' ? '作废' : action === 'coupon_enable' ? '启用' : action === 'coupon_disable' ? '禁用' : '更新'}卡券批次 ${batchId}`;
+      const label = action === 'coupon_copy' ? '复制卡券批次确认' : '卡券批次变更确认';
+      const summary = `准备${action === 'coupon_copy' ? '复制' : action === 'coupon_void' ? '作废' : action === 'coupon_enable' ? '启用' : action === 'coupon_disable' ? '禁用' : '更新'}卡券批次 ${batchId}`;
       return this.plan(action, label, summary, expiresAt, { action, accountId, batchId, productId, patch: { label: fields.label, purpose: fields.purpose, status: fields.status, metadata: fields.metadata }, redacted: true });
     }
 
@@ -302,8 +300,7 @@ export class WorkspaceCommandOrchestrator {
       if (!batchId) throw new ServiceError(422, 'VALIDATION_FAILED', `${operation} requires batchId; use the batchId returned by the confirmed coupon_create result`);
       const productRef = stringParam('productId');
       const patch = isRecord(parameters.patch) ? parameters.patch : undefined;
-      if ((operation === 'coupon_bind' || operation === 'coupon_unbind') && !productRef) throw new ServiceError(422, 'VALIDATION_FAILED', `${operation} requires productId from workspace_product_search`);
-      if (operation === 'coupon_update' && (!patch || Object.keys(patch).length === 0)) throw new ServiceError(422, 'VALIDATION_FAILED', 'coupon_update requires a non-empty patch; use coupon_bind to associate a product');
+      if (operation === 'coupon_update' && (!patch || Object.keys(patch).length === 0)) throw new ServiceError(422, 'VALIDATION_FAILED', 'coupon_update requires a non-empty patch');
       const manifest = { action: operation, accountId, batchId, productId: productRef, changedFields: patch ? Object.keys(patch) : [], redacted: true };
       return this.plan(operation, '卡券批次变更确认', `准备${operation === 'coupon_copy' ? '复制' : operation === 'coupon_void' ? '作废' : operation === 'coupon_enable' ? '启用' : operation === 'coupon_disable' ? '禁用' : '更新'}卡券批次 ${batchId}`, expiresAt, manifest, { action: operation, accountId, batchId, productId: productRef, patch });
     }
@@ -570,12 +567,6 @@ export class WorkspaceCommandOrchestrator {
   private async confirmCoupon(input: { plan: NativeWorkspaceWritePlan; run: RunRecord; step: StepRecord; adminId: string; requestId: string; traceId: string }, action: string) {
     const execution = input.plan.executionPlan ?? input.plan.manifest;
     const batchId = String(execution.batchId ?? input.plan.manifest.batchId ?? '');
-    if (action === 'coupon_bind' || action === 'coupon_unbind') {
-      const productId = String(execution.productId ?? input.plan.manifest.productId ?? '');
-      if (!productId) throw new ServiceError(422, 'VALIDATION_FAILED', 'productId is required');
-      const result = action === 'coupon_bind' ? await this.deps.coupons.bind({ adminId: input.adminId, batchId, productId, requestId: input.requestId, traceId: input.traceId }) : await this.deps.coupons.unbind({ adminId: input.adminId, batchId, productId, requestId: input.requestId, traceId: input.traceId });
-      return { resultSummary: action === 'coupon_bind' ? '卡券已关联商品' : '卡券已解除商品关联', outputSummary: action === 'coupon_bind' ? '卡券商品关联已完成' : '卡券商品解绑已完成', data: result };
-    }
     if (action === 'coupon_void') {
       const result = await this.deps.coupons.void({ adminId: input.adminId, batchId, requestId: input.requestId, traceId: input.traceId });
       return { resultSummary: '卡券批次已作废', outputSummary: '卡券批次已作废并保留历史', data: result };

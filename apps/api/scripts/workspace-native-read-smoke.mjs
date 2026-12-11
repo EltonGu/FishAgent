@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createApp } from '../dist/app.js';
+import { defaultProductAutomationConfig } from '../dist/product-automation.js';
 
 const runtime = createApp({ host: '127.0.0.1', port: 0, cookieSecure: false, allowInMemory: true, sessionIdleMs: 1_800_000, sessionAbsoluteMs: 28_800_000, xianyuQrMode: 'stub', agentRuntime: 'in-process' });
 await runtime.listen();
@@ -33,7 +34,7 @@ try {
   const product = await runtime.store.createProduct({ adminId, accountId: account.id, title: '原生读链路商品', description: 'Workspace product', priceMinor: 2_499, status: 'published' });
   const batch = await runtime.store.createCouponBatch({ adminId, accountId: account.id, label: '原生读链路卡券', purpose: 'text' });
   await runtime.store.importCouponItems({ adminId, batchId: batch.id, contents: ['ROUTE-SECRET-1'] });
-  await runtime.store.bindCouponBatch({ adminId, batchId: batch.id, productId: product.id });
+  await runtime.store.updateProductAutomation({ adminId, productId: product.id, expectedConfigVersion: 1, config: { ...defaultProductAutomationConfig(), paidAutoDelivery: { ...defaultProductAutomationConfig().paidAutoDelivery, enabled: true, couponBatchIds: [batch.id] } }, configDigest: 'sha256:smoke-native-read' });
   await runtime.store.createOrder({ adminId, order: { orderNo: 'NATIVE-ROUTE-ORDER', accountId: account.id, accountName: account.displayName, buyerId: 'route-buyer', buyerName: '路由买家', itemId: product.id, itemTitle: product.title, amountMinor: 2_499, paymentStatus: 'paid', orderStatus: 'open', deliveryStatus: 'pending', afterSalesStatus: 'none', deliveryType: 'coupon_only', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), productId: product.id } });
   const conversation = await runtime.store.createConversation({ adminId, accountId: account.id, buyerRef: 'route-buyer', buyerDisplayName: '路由买家', itemTitle: product.title });
   const inbound = await runtime.store.createMessage({ adminId, conversationId: conversation.id, direction: 'inbound', senderRole: 'buyer', bodyType: 'text', bodyText: '有货吗', source: 'human' });

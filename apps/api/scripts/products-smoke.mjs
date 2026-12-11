@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createApp } from '../dist/app.js';
 import { hashPassword } from '../dist/security.js';
+import { defaultProductAutomationConfig } from '../dist/product-automation.js';
 
 const port = 18280 + (process.pid % 400);
 const runtime = createApp({ host: '127.0.0.1', port, cookieSecure: false, allowInMemory: true, sessionIdleMs: 1_800_000, sessionAbsoluteMs: 28_800_000, xianyuQrMode: 'stub' });
@@ -41,10 +42,8 @@ try {
     status: 'ready',
   });
   const activeCouponBatch = await runtime.store.createCouponBatch({ adminId, accountId: account.id, label: '绑定卡券', purpose: 'text' });
-  await runtime.store.bindCouponBatch({ adminId, batchId: activeCouponBatch.id, productId: product.id });
+  await runtime.store.updateProductAutomation({ adminId, productId: product.id, expectedConfigVersion: 1, config: { ...defaultProductAutomationConfig(), paidAutoDelivery: { ...defaultProductAutomationConfig().paidAutoDelivery, enabled: true, couponBatchIds: [activeCouponBatch.id] } }, configDigest: 'sha256:smoke' });
   const inactiveCouponBatch = await runtime.store.createCouponBatch({ adminId, accountId: account.id, label: '已解绑卡券', purpose: 'text' });
-  await runtime.store.bindCouponBatch({ adminId, batchId: inactiveCouponBatch.id, productId: product.id });
-  await runtime.store.unbindCouponBatch({ adminId, batchId: inactiveCouponBatch.id, productId: product.id });
 
   const list = await request(`/api/v1/products?accountId=${encodeURIComponent(account.id)}&status=ready&keyword=${encodeURIComponent('测试')}`, { headers: { cookie } });
   assert.equal(list.response.status, 200);

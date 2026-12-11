@@ -51,10 +51,6 @@ async function run() {
   const giftBatch = await apiRuntime.store.createCouponBatch({ adminId: adminProfile.id, accountId: account.id, label: '评价赠品批次 A', purpose: 'data', metadata: { dataContent: '赠品数据 E2E' } });
   await apiRuntime.store.importCouponItems({ adminId: adminProfile.id, batchId: giftBatch.id, contents: ['GIFT-001'] });
   await apiRuntime.store.createCouponBatch({ adminId: adminProfile.id, accountId: account.id, label: 'API 卡券 · 会员激活码', purpose: 'api', metadata: { apiConfig: { url: 'https://api.example.test/member/activate', method: 'POST' } } });
-  await apiRuntime.store.bindCouponBatch({ adminId: adminProfile.id, batchId: deliveryBatch.id, productId: product.id });
-  await apiRuntime.store.bindCouponBatch({ adminId: adminProfile.id, batchId: deliveryBatch.id, productId: secondProduct.id });
-  await apiRuntime.store.bindCouponBatch({ adminId: adminProfile.id, batchId: fixedBatch.id, productId: thirdProduct.id });
-  await apiRuntime.store.bindCouponBatch({ adminId: adminProfile.id, batchId: fixedBatch.id, productId: fourthProduct.id });
   const deliveryBatchRef = deliveryBatch.sequenceId ?? deliveryBatch.id;
   const fixedBatchRef = fixedBatch.sequenceId ?? fixedBatch.id;
   const giftBatchRef = giftBatch.sequenceId ?? giftBatch.id;

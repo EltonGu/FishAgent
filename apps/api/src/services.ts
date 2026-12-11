@@ -232,28 +232,6 @@ export class CouponService {
     } catch (error) { throw mapCouponStoreError(error); }
   }
 
-  async bind(input: { adminId: string; batchId: string; productId: string; requestId: string; traceId: string }): Promise<Record<string, unknown>> {
-    try {
-      const binding = await this.store.bindCouponBatch(input);
-      const batch = await this.store.getCouponBatch(input.adminId, input.batchId);
-      await this.audit({ actorId: input.adminId, action: 'coupon.batch.bound', targetRef: binding.id, requestId: input.requestId, traceId: input.traceId, payload: { productId: input.productId }, accountId: batch?.accountId });
-      return { binding: this.toBindingView(binding, batch ? this.publicBatchId(batch) : undefined), batch: batch ? this.toBatchView(batch, true) : undefined };
-    } catch (error) { throw mapCouponStoreError(error); }
-  }
-
-  async unbind(input: { adminId: string; batchId: string; productId: string; requestId: string; traceId: string }): Promise<Record<string, unknown>> {
-    try {
-      const batch = await this.store.getCouponBatch(input.adminId, input.batchId);
-      if (!batch) throw new ServiceError(404, 'NOT_FOUND', 'coupon batch not found');
-      const product = await this.store.getProduct(input.adminId, input.productId);
-      if (!product) throw new ServiceError(404, 'NOT_FOUND', 'product not found');
-      if (product.accountId !== batch.accountId) throw new ServiceError(403, 'FORBIDDEN', 'account scope required');
-      const binding = await this.store.unbindCouponBatch(input);
-      await this.audit({ actorId: input.adminId, action: 'coupon.batch.unbound', targetRef: binding?.id ?? input.batchId, requestId: input.requestId, traceId: input.traceId, payload: { productId: input.productId, found: Boolean(binding) }, accountId: batch?.accountId });
-      return { unbound: Boolean(binding), binding: binding ? this.toBindingView(binding, this.publicBatchId(batch)) : undefined, batch: batch ? this.toBatchView(batch, true) : undefined };
-    } catch (error) { throw mapCouponStoreError(error); }
-  }
-
   async void(input: { adminId: string; batchId: string; requestId: string; traceId: string }): Promise<Record<string, unknown>> {
     try {
       const batch = await this.store.voidCouponBatch(input);

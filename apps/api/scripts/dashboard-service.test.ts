@@ -20,7 +20,7 @@ test('DashboardService aggregates scoped accounts, orders, products, coupons and
   }
   const coupon = await store.createCouponBatch({ adminId: admin.id, accountId: account.id, label: '资料包交付配置', purpose: 'data' });
   await store.importCouponItems({ adminId: admin.id, batchId: coupon.id, contents: ['A-001', 'A-002', 'A-003'] });
-  await store.bindCouponBatch({ adminId: admin.id, batchId: coupon.id, productId: product.id });
+  await store.updateProductAutomation({ adminId: admin.id, productId: product.id, expectedConfigVersion: 1, config: { paidAutoDelivery: { enabled: true, autoConfirm: false, couponBatchIds: [coupon.id] } } as never, configDigest: 'sha256:automation' });
   const secondCoupon = await store.createCouponBatch({ adminId: admin.id, accountId: secondAccount.id, label: '第二账号交付配置', purpose: 'data' });
   await store.importCouponItems({ adminId: admin.id, batchId: secondCoupon.id, contents: ['B-001', 'B-002', 'B-003', 'B-004'] });
 

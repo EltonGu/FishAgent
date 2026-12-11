@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createApp } from '../dist/app.js';
+import { defaultProductAutomationConfig } from '../dist/product-automation.js';
 
 const port = 18480 + (process.pid % 300);
 const runtime = createApp({ host: '127.0.0.1', port, cookieSecure: false, allowInMemory: true, sessionIdleMs: 1_800_000, sessionAbsoluteMs: 28_800_000, xianyuQrMode: 'stub' });
@@ -126,9 +127,7 @@ try {
   assert.equal(denied.body.data.access.denialReason, 'purpose_not_allowed');
   assert.equal(denied.body.data.content, undefined);
 
-  const bound = await request(`/api/v1/coupons/batches/${batchId}/bind`, { method: 'POST', headers: { cookie, 'X-CSRF-Token': csrf, 'Idempotency-Key': 'coupon-bind-1' }, body: JSON.stringify({ productId: product.id }) });
-  assert.equal(bound.response.status, 200);
-  assert.equal(bound.body.data.binding.productId, product.id);
+  await runtime.store.updateProductAutomation({ adminId, productId: product.id, expectedConfigVersion: 1, config: { ...defaultProductAutomationConfig(), paidAutoDelivery: { ...defaultProductAutomationConfig().paidAutoDelivery, enabled: true, couponBatchIds: [internalBatch.id] } }, configDigest: 'sha256:smoke-coupons' });
   const boundDetail = await request(`/api/v1/coupons/batches/${batchId}`, { headers: { cookie } });
   assert.equal(boundDetail.response.status, 200);
   assert.equal(boundDetail.body.data.bindings.find((binding) => binding.productId === product.id)?.status, 'active');
