@@ -79,7 +79,7 @@ export interface CouponsPageVM {
 }
 
 export type CouponsLoadPhase = 'idle' | 'loading' | 'success' | 'empty' | 'error' | 'forbidden';
-export interface CouponsLoadError { code: 'FORBIDDEN' | 'NOT_FOUND' | 'NETWORK_ERROR' | 'CONFLICT' | 'UNKNOWN'; message: string; retryable: boolean; }
+export interface CouponsLoadError { code: 'FORBIDDEN' | 'SESSION_EXPIRED' | 'NOT_FOUND' | 'NETWORK_ERROR' | 'CONFLICT' | 'UNKNOWN'; message: string; retryable: boolean; }
 export interface CouponsQueryState { phase: CouponsLoadPhase; data: CouponsPageVM | null; error: CouponsLoadError | null; }
 export interface CouponMutationState { phase: 'idle' | 'submitting' | 'success' | 'error'; error: CouponsLoadError | null; }
 

@@ -6,6 +6,12 @@ const defaultCouponsApi = createMockCouponsApi();
 
 export function toCouponsLoadError(error: unknown): CouponsLoadError {
   const status = typeof error === 'object' && error && 'status' in error ? Number((error as { status?: unknown }).status) : undefined;
+  const payload = typeof error === 'object' && error && 'payload' in error ? (error as { payload?: unknown }).payload : undefined;
+  const payloadError = payload && typeof payload === 'object' && !Array.isArray(payload) && 'error' in payload && (payload as { error?: unknown }).error && typeof (payload as { error?: unknown }).error === 'object'
+    ? (payload as { error: { code?: unknown } }).error
+    : undefined;
+  const code = typeof payloadError?.code === 'string' ? payloadError.code : '';
+  if (status === 403 && (code === 'CSRF_INVALID' || code === 'UNAUTHENTICATED')) return { code: 'SESSION_EXPIRED', message: '登录状态已失效（CSRF 校验未通过），请刷新页面后重试；若仍失败请重新登录。', retryable: true };
   if (status === 403) return { code: 'FORBIDDEN', message: '当前管理员没有读取卡券的权限。', retryable: false };
   if (status === 404) return { code: 'NOT_FOUND', message: '卡券批次不存在或已被归档。', retryable: false };
   if (status === 409) return { code: 'CONFLICT', message: '批次版本已变化，请刷新后重试。', retryable: true };

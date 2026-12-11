@@ -306,4 +306,20 @@ describe('product automation save error mapping', () => {
   it('maps validation failures to actionable card configuration guidance', () => {
     expect(toProductAutomationSaveError(new ApiError('paidAutoDelivery requires at least one coupon batch', 422, { error: { code: 'VALIDATION_FAILED' } }))).toContain('已选择有效卡券');
   });
+
+  it('maps CSRF failures to a session-expired message instead of a permission error', () => {
+    const message = toProductAutomationSaveError(new ApiError('csrf token invalid', 403, { error: { code: 'CSRF_INVALID' } }));
+    expect(message).toContain('刷新页面');
+    expect(message).not.toContain('没有保存');
+  });
+
+  it('maps unauthenticated 403 to a session-expired message', () => {
+    const message = toProductAutomationSaveError(new ApiError('session unavailable', 403, { error: { code: 'UNAUTHENTICATED' } }));
+    expect(message).toContain('刷新页面');
+  });
+
+  it('still reports a genuine permission denial as a permission error', () => {
+    const message = toProductAutomationSaveError(new ApiError('forbidden', 403, { error: { code: 'FORBIDDEN' } }));
+    expect(message).toContain('没有保存商品自动化配置的权限');
+  });
 });

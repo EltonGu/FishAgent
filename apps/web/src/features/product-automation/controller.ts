@@ -11,6 +11,7 @@ export function toProductAutomationSaveError(error: unknown): string {
   const code = typeof payloadError?.code === 'string' ? payloadError.code : '';
   if (code === 'AUTOMATION_VERSION_CONFLICT') return '自动化配置已被其他操作更新，请关闭抽屉后重新打开再保存。';
   if (status === 409 || code === 'CONFLICT') return '所选卡券状态已发生变化，请重新选择有效卡券后再保存。';
+  if (status === 403 && (code === 'CSRF_INVALID' || code === 'UNAUTHENTICATED')) return '登录状态已失效（CSRF 校验未通过），请刷新页面后重试；若仍失败请重新登录。';
   if (status === 403 || code === 'FORBIDDEN') return '当前管理员没有保存商品自动化配置的权限。';
   if (status === 404 || code === 'NOT_FOUND') return '商品或自动化配置不存在，请刷新商品列表后重试。';
   if (status === 422 || code === 'VALIDATION_FAILED') return '自动化配置校验失败，请确认启用的发货/赠品规则已选择有效卡券，且参数完整。';
