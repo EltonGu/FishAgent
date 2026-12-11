@@ -1,0 +1,29 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --registry=https://registry.npmmirror.com
+COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build
+
+FROM node:24-bookworm-slim
+WORKDIR /app
+ENV NODE_ENV=production
+ENV TZ=Asia/Shanghai
+# Slim runtime: no Chrome/xvfb (only needed for xianyu browser verification flows).
+COPY package*.json ./
+RUN npm install --omit=dev --registry=https://registry.npmmirror.com
+COPY --from=build /app/dist ./dist
+COPY config ./config
+COPY THIRD_PARTY_NOTICES.md ./THIRD_PARTY_NOTICES.md
+COPY licenses ./licenses
+COPY docker-entrypoint.sh ./docker-entrypoint.sh
+RUN sed -i 's/\r$//' ./docker-entrypoint.sh && chmod 755 ./docker-entrypoint.sh
+COPY scripts/migrate.mjs ./scripts/migrate.mjs
+COPY scripts/check-system-users.mjs ./scripts/check-system-users.mjs
+COPY scripts/verify-delivery-cutover.mjs ./scripts/verify-delivery-cutover.mjs
+COPY scripts/purge-deleted-account.mjs ./scripts/purge-deleted-account.mjs
+COPY scripts/cleanup-retained-records.mjs ./scripts/cleanup-retained-records.mjs
+COPY migrations ./migrations
+ENTRYPOINT ["./docker-entrypoint.sh"]
+CMD ["node", "dist/index.js"]

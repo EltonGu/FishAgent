@@ -1,7 +1,7 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm install --registry=https://registry.npmmirror.com
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
@@ -23,7 +23,7 @@ RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debia
     && apt-get install -y --no-install-recommends unzip xvfb xauth \
     && rm -rf /var/lib/apt/lists/*
 COPY package*.json ./
-RUN npm install --omit=dev
+RUN npm install --omit=dev --registry=https://registry.npmmirror.com
 COPY --from=build /app/dist ./dist
 COPY config ./config
 COPY THIRD_PARTY_NOTICES.md ./THIRD_PARTY_NOTICES.md

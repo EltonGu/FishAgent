@@ -1,0 +1,101 @@
+# Local deploy: external PostgreSQL/Redis (Aliyun 101.133.234.32), local MinIO.
+# api/worker build from apps/api and point at external DB/Redis.
+services:
+  object-storage:
+    image: minio/minio:latest
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${OBJECT_STORAGE_ACCESS_KEY:-xianyu}
+      MINIO_ROOT_PASSWORD: ${OBJECT_STORAGE_SECRET_KEY:-xianyu_dev_only}
+      MINIO_DEFAULT_BUCKETS: ${OBJECT_STORAGE_BUCKET:-xianyu-assets}
+    ports:
+      - "19000:9000"
+      - "19001:9001"
+    volumes:
+      - object_storage_data:/bitnami/minio/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile.full
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      ALLOW_IN_MEMORY: "false"
+      COOKIE_SECURE: "false"
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY}
+      XIANYU_SYSTEM_USERS_FILE: /app/runtime-config/xianyu-system-users.json
+      OBJECT_STORAGE_ENDPOINT: http://object-storage:9000
+      OBJECT_STORAGE_PUBLIC_ENDPOINT: ${OBJECT_STORAGE_PUBLIC_ENDPOINT:-http://localhost:19000}
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-xianyu}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-xianyu_dev_only}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-xianyu-assets}
+      OBJECT_STORAGE_REGION: ${OBJECT_STORAGE_REGION:-us-east-1}
+      TZ: Asia/Shanghai
+      PI_SKILL_ROOT: ${PI_SKILL_ROOT:-/app/pi_skills}
+      XIANYU_VERIFICATION_BROWSER_MODE: ${XIANYU_VERIFICATION_BROWSER_MODE:-launch}
+      XIANYU_VERIFICATION_SLIDER_MODE: ${XIANYU_VERIFICATION_SLIDER_MODE:-auto}
+      XIANYU_VERIFICATION_REMOTE_ENABLED: ${XIANYU_VERIFICATION_REMOTE_ENABLED:-true}
+      XIANYU_VERIFICATION_NATIVE_ENABLED: ${XIANYU_VERIFICATION_NATIVE_ENABLED:-true}
+      XIANYU_VERIFICATION_BROWSER_EXECUTABLE: /usr/bin/google-chrome
+      XIANYU_VERIFICATION_BROWSER_HEADLESS: ${XIANYU_VERIFICATION_BROWSER_HEADLESS:-false}
+      XIANYU_VERIFICATION_BROWSER_USER_DATA_DIR: ${XIANYU_VERIFICATION_BROWSER_USER_DATA_DIR:-/app/browser_data/xianyu-verification}
+      XIANYU_VERIFICATION_BROWSER_MAX_WAIT_MS: ${XIANYU_VERIFICATION_BROWSER_MAX_WAIT_MS:-180000}
+    ports:
+      - "18082:8080"
+    volumes:
+      - browser_data:/app/browser_data
+      - ./runtime-config:/app/runtime-config:ro
+      - pi_skill_data:/app/pi_skills
+    depends_on:
+      object-storage:
+        condition: service_started
+    command: ["xvfb-run", "--auto-servernum", "--server-args=-screen 0 1920x1080x24 -nolisten tcp", "node", "dist/index.js"]
+
+  worker:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile.full
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      XIANYU_IM_OWNER_URL: http://api:8080
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      ALLOW_IN_MEMORY: "false"
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY}
+      XIANYU_SYSTEM_USERS_FILE: /app/runtime-config/xianyu-system-users.json
+      OBJECT_STORAGE_ENDPOINT: http://object-storage:9000
+      OBJECT_STORAGE_PUBLIC_ENDPOINT: ${OBJECT_STORAGE_PUBLIC_ENDPOINT:-http://localhost:19000}
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:-xianyu}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:-xianyu_dev_only}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-xianyu-assets}
+      OBJECT_STORAGE_REGION: ${OBJECT_STORAGE_REGION:-us-east-1}
+      PI_SKILL_ROOT: ${PI_SKILL_ROOT:-/app/pi_skills}
+      TZ: Asia/Shanghai
+    depends_on:
+      object-storage:
+        condition: service_started
+    volumes:
+      - pi_skill_data:/app/pi_skills
+      - ./runtime-config:/app/runtime-config:ro
+    command: ["node", "dist/worker.js"]
+
+volumes:
+  object_storage_data:
+  browser_data:
+  pi_skill_data:

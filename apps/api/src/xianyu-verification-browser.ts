@@ -436,7 +436,11 @@ function assertVerificationUrl(value: string): void {
     const isGoofishHost = hostname === 'goofish.com' || hostname.endsWith('.goofish.com') || hostname === 'localhost' || hostname === '127.0.0.1';
     const path = `${url.pathname}${url.search}${url.hash}`;
     const isLocalFixture = hostname === 'localhost' || hostname === '127.0.0.1';
-    if (!isGoofishHost || (!isLocalFixture && !/punish|captcha|verify|security/i.test(path))) throw new Error('invalid target');
+    // Accept the real Xianyu verification pages. Besides punish/captcha/verify/security,
+    // the QR login flow redirects to passport.goofish.com/iv/remote/pc/mini_login_check.htm
+    // (and login.do / _____tmd_____ punish paths) which are legitimate challenge pages.
+    const isVerificationPath = /punish|captcha|verify|security|mini_login_check|login\.do|_____tmd_____|x5sec/i.test(path);
+    if (!isGoofishHost || (!isLocalFixture && !isVerificationPath)) throw new Error('invalid target');
   } catch {
     throw new Error('XIANYU_VERIFICATION_URL_INVALID');
   }

@@ -25,6 +25,7 @@ export function toProductsLoadError(error: unknown): ProductsLoadError {
   if (remoteCode === 'ACCOUNT_REAUTH_REQUIRED') {
     return { code: 'ACCOUNT_REAUTH_REQUIRED', reason: 'REAUTH', message: '闲鱼账号登录态已失效，请先到账号管理重新登录后再同步商品详情。', retryable: false };
   }
+  if (status === 403 && (remoteCode === 'CSRF_INVALID' || remoteCode === 'UNAUTHENTICATED')) return { code: 'SESSION_EXPIRED', message: '登录状态已失效（CSRF 校验未通过），请刷新页面后重试；若仍失败请重新登录。', retryable: true };
   if (status === 403) return { code: 'FORBIDDEN', message: '当前管理员没有读取商品的权限。', retryable: false };
   if (status === 404) return { code: 'NOT_FOUND', message: '商品接口暂不可用，请确认后端商品切片已部署。', retryable: false };
   if (error instanceof TypeError) return { code: 'NETWORK_ERROR', message: '商品服务暂时不可用，请检查连接后重试。', retryable: true };
@@ -44,6 +45,7 @@ export function toProductsMutationError(error: unknown): ProductMutationError {
   if (status === 409 && code === 'ACCOUNT_REAUTH_REQUIRED' && detailCode === 'ACCOUNT_VALIDATION_REQUIRED') return { code: 'ACCOUNT_REAUTH_REQUIRED', reason: 'SLIDER_VALIDATION', message: '请先在闲鱼商品详情页完成滑块验证，再到账号管理回写验证后的最新完整 Cookie，最后重新同步详情。', retryable: false };
   if (status === 409 && code === 'ACCOUNT_REAUTH_REQUIRED') return { code: 'ACCOUNT_REAUTH_REQUIRED', reason: 'REAUTH', message: '闲鱼账号登录态已失效，请先重新登录账号。', retryable: false };
   if (status === 502 || code === 'XIANYU_SYNC_FAILED') return { code: 'SYNC_FAILED', message: '闲鱼商品同步失败，请稍后重试。', retryable: true };
+  if (status === 403 && (code === 'CSRF_INVALID' || code === 'UNAUTHENTICATED')) return { code: 'SESSION_EXPIRED', message: '登录状态已失效（CSRF 校验未通过），请刷新页面后重试；若仍失败请重新登录。', retryable: true };
   if (status === 403) return { code: 'FORBIDDEN', message: '当前管理员没有写入商品的权限。', retryable: false };
   if (status === 409 || code === 'PRODUCT_VERSION_CONFLICT') return { code: 'VERSION_CONFLICT', message: '商品已被其他操作更新，请保留本地草稿后重新加载。', retryable: false };
   if (status === 422) return { code: 'VALIDATION_FAILED', message: '商品字段校验失败，请检查输入。', retryable: false };

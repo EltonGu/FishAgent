@@ -6,6 +6,22 @@ describe('products controller error boundary', () => {
     expect(toProductsLoadError({ status: 403 })).toMatchObject({ code: 'FORBIDDEN', retryable: false });
   });
 
+  it('maps CSRF 403 on load to a retryable session-expired state, not forbidden', () => {
+    expect(toProductsLoadError({ status: 403, payload: { error: { code: 'CSRF_INVALID' } } })).toMatchObject({ code: 'SESSION_EXPIRED', retryable: true, message: expect.stringContaining('刷新页面') });
+  });
+
+  it('maps CSRF 403 on write to a retryable session-expired state, not forbidden', () => {
+    expect(toProductsMutationError({ status: 403, payload: { error: { code: 'CSRF_INVALID' } } })).toMatchObject({ code: 'SESSION_EXPIRED', retryable: true, message: expect.stringContaining('刷新页面') });
+  });
+
+  it('maps unauthenticated 403 on write to session-expired', () => {
+    expect(toProductsMutationError({ status: 403, payload: { error: { code: 'UNAUTHENTICATED' } } })).toMatchObject({ code: 'SESSION_EXPIRED', retryable: true });
+  });
+
+  it('maps a bare 403 on write to a non-retryable forbidden state', () => {
+    expect(toProductsMutationError({ status: 403 })).toMatchObject({ code: 'FORBIDDEN', retryable: false });
+  });
+
   it('maps missing product routes to a visible non-retryable contract error', () => {
     expect(toProductsLoadError({ status: 404 })).toMatchObject({ code: 'NOT_FOUND', retryable: false });
   });
